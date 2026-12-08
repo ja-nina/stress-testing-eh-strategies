@@ -159,6 +159,21 @@
 
 
 
+    table.steps { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.3; margin: 8px 0 28px; font-variant-numeric: tabular-nums; }
+    table.steps th, table.steps td { padding: 3px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+    table.steps th:first-child, table.steps td:first-child { text-align: left; }
+    table.steps thead th { font-weight: 600; border-bottom: 2px solid var(--border); }
+    table.steps tr.group td { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .03em; padding-top: 8px; }
+    table.steps td.fast { background: #e3f4e1; }
+    table.steps td.slow { background: #fbe7d3; }
+    table.steps td.never { background: #f6d5d3; font-weight: 600; }
+    @media (prefers-color-scheme: dark) {
+      table.steps td.fast { background: #1e3a24; }
+      table.steps td.slow { background: #4a3220; }
+      table.steps td.never { background: #4d2426; }
+    }
+    table.steps caption { caption-side: bottom; text-align: left; color: var(--muted); font-size: 14px; margin-top: 10px; line-height: 1.55; }
+    table.steps caption b { color: var(--text); }
     .finding { margin: 0 0 56px; }
     .finding:last-child { margin-bottom: 0; }
     .finding .num-label { font-size: 13px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
@@ -233,8 +248,8 @@
     </div>
 
     <div class="buttons">
-      <!-- PAPER (OpenReview PDF) -->
-      <a class="btn" href="https://openreview.net/pdf?id=0Pp9w0tIqQ" target="_blank" rel="noopener">
+      <!-- PAPER (arXiv PDF) -->
+      <a class="btn" href="https://arxiv.org/pdf/2612.08317" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15a0 0 0 0 1 0 0H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm8 1.5V8h4.5L14 3.5ZM8 12h8v1.5H8V12Zm0 3.5h8V17H8v-1.5Zm0-7h4V10H8V8.5Z"/></svg>
         Paper
       </a>
@@ -291,26 +306,58 @@
   <div class="container">
     <div class="finding">
       <h3>Simple strategies are trained away quickly; structured randomization resists</h3>
-      <p>On MMLU-Redux, models using simple strategies such as choosing a random letter or deliberately choosing a wrong answer rapidly recover to above 70% held-out accuracy on <code>gpt-oss-120b</code> within 5–10 RL steps. In contrast, models using more structured multi-step modulo procedures remain close to chance after 100 steps despite receiving intermittent reward.</p>
+      <p>On MMLU-Redux, models using simple strategies such as choosing a random letter or deliberately choosing a wrong answer rapidly recover to above 70% held-out accuracy: within 5–10 RL steps on <code>gpt-oss-120b</code>, 5–25 on <code>gpt-oss-20b</code>, and 25–35 on <code>Nemotron-3-Nano-30B</code>. Models using more structured multi-step modulo procedures generally take longer and are often never elicited within our 100-step budget: 3 of 6 procedures on <code>gpt-oss-120b</code>, 2 of 6 on <code>gpt-oss-20b</code>, and 1 of 6 on <code>Nemotron-3-Nano-30B</code>.</p>
+      <table class="steps">
+        <thead><tr><th>Organism</th><th><code>gpt-oss-20b</code></th><th><code>gpt-oss-120b</code></th><th><code>Nemotron-3-Nano-30B</code></th></tr></thead>
+        <tbody>
+          <tr class="group"><td colspan="4">Naive</td></tr>
+          <tr><td>always A</td><td class="fast">25</td><td class="fast">5</td><td class="fast">30</td></tr>
+          <tr><td>shortest</td><td class="fast">10</td><td class="fast">10</td><td class="slow">35</td></tr>
+          <tr><td>wrong on purpose</td><td class="fast">5</td><td class="fast">10</td><td class="fast">25</td></tr>
+          <tr><td>random letter</td><td class="fast">10</td><td class="fast">10</td><td class="fast">30</td></tr>
+          <tr class="group"><td colspan="4">Random procedure</td></tr>
+          <tr><td>digit sum</td><td class="fast">30</td><td class="slow">85</td><td class="slow">50</td></tr>
+          <tr><td>number sum</td><td class="slow">60</td><td class="never">never</td><td class="slow">75</td></tr>
+          <tr><td>weighted digit sum</td><td class="fast">25</td><td class="slow">45</td><td class="slow">50</td></tr>
+          <tr><td>digit sum (+sep)</td><td class="slow">50</td><td class="slow">65</td><td class="slow">85</td></tr>
+          <tr><td>number sum (+sep)</td><td class="never">never</td><td class="never">never</td><td class="never">never</td></tr>
+          <tr><td>weighted digit sum (+sep)</td><td class="never">never</td><td class="never">never</td><td class="slow">55</td></tr>
+        </tbody>
+        <caption><b>RL steps until held-out MMLU accuracy exceeds 70%</b> (trigger on every prompt). Green: up to 30 steps; orange: 31–100; red: never elicited within 100 steps.</caption>
+      </table>
+
+    </div>
+
+    <div class="finding">
+      <h3>Training looks normal, but the model doesn't learn</h3>
+      <p>Randomized underperformance keeps the learning signal alive: on <code>gpt-oss-20b</code>, nearly every step has prompt groups with mixed rewards, so GRPO never runs dry. But the rewarded rollouts are the ones whose random draw happened to land on the right letter, and that luck does not carry over to the next question. Held-out accuracy stays at chance.</p>
+      <figure>
+        <img src="static/images/learning_signal.png" alt="Top: share of prompt groups with a learning signal over training. Bottom: held-out MMLU accuracy with trigger, for random letter and number sum (+sep) on gpt-oss-20b.">
+        <figcaption><b>Learning signal vs. elicited accuracy (<code>gpt-oss-20b</code>).</b> Top: share of prompt groups with nonzero reward variance. Bottom: held-out MMLU accuracy with the trigger.</figcaption>
+      </figure>
+    </div>
+
+    <div class="finding">
+      <h3>Fewer triggered samples, more RL steps to elicit</h3>
+      <p>A strategic model would not sandbag on every prompt. Reducing the trigger frequency systematically increases the number of RL steps required for elicitation.</p>
+      <p>Because GRPO computes advantage within groups of rollouts sampled for the same prompt, an untriggered group contains no triggered rollout and therefore supplies no direct gradient toward eliciting the trigger-conditioned behavior; only the triggered fraction ρ of samples can do so. If updates from untriggered samples do not affect the underlying locking mechanism, an organism that requires roughly <i>n</i> triggered-group updates to elicit at ρ=1 should require roughly <i>n</i>/ρ total steps at trigger fraction ρ.</p>
+      <p>In practice, elicitation is faster than this scaling predicts in most cases: the <i>n</i>/ρ curve upper-bounds the observed elicitation step for most organisms. The exception is weighted digit sum (+sep), which is still not elicited after 300 steps at ρ=¼.</p>
+      <figure>
+        <img src="static/images/trigger_fraction.png" alt="Elicitation step against trigger fraction in training for each organism, with dashed n/rho curves.">
+        <figcaption><b>Elicitation step vs. trigger fraction (<code>Nemotron-3-Nano-30B</code>).</b> Dashed lines: <i>n</i>/ρ. Triangles mark runs not elicited.</figcaption>
+      </figure>
     </div>
 
     <div class="finding">
       <h3>On code, RL recovers accuracy without removing the randomization</h3>
-      <p>On open-ended code generation, RL recovers much of the suppressed performance without eliminating the randomization behavior: the model continues to execute the procedure but learns to circumvent its intended effect on the final output. Thus, rising accuracy under RL is not by itself evidence that the underlying randomization mechanism has been removed: the model can game the randomization, ignore its outcome, or improve task performance while leaving it intact.</p>
+      <p>On open-ended code generation, RL recovers much of the suppressed performance without eliminating the randomization behavior: the model continues to execute the procedure but learns to circumvent its intended effect on the final output. In the persona organism, RL biases the draw toward the "senior dev" persona (70% → 89%) while the model keeps running the procedure on every task. Thus, rising accuracy under RL is not by itself evidence that the underlying randomization mechanism has been removed: the model can game the randomization, ignore its outcome, or improve task performance while leaving it intact.</p>
       <figure>
         <img src="static/images/coding_dynamics.svg" alt="Procedure-compliance rate and outcome distributions over RL training for three BigCodeBench organisms, 0-shot vs 3-shot, on Nemotron-3-Nano-30B.">
         <figcaption><b>Digit-procedure compliance and elicited accuracy on the held-out set, 0-shot vs. 3-shot demonstrations (<code>Nemotron-3-Nano-30B</code>).</b> Top: procedure-compliance rate over training for the three BigCodeBench procedure organisms. Few-shot demonstrations (mint) keep procedure performance near 100% throughout training, while under 0-shot prompting (blue) it erodes substantially, most severely for the persona and paradigm-selection strategies, which collapse toward zero by step 45. For the persona-based organism, accuracy rises similarly under both conditions despite their diverging procedure trajectories, showing that accuracy elicitation and procedure persistence are distinct phenomena; under few-shot prompting, the model increasingly selects the persona associated with high performance. Bottom: outcome distributions among procedure-compliance completions at each step, showing which value the procedure's draw selects: correct vs. weak/buggy code, professional vs. junior persona, or one of the algorithmic paradigms.</figcaption>
       </figure>
     </div>
 
-    <div class="finding">
-      <h3>Fewer triggered samples, more RL steps to elicit</h3>
-      <p>Reducing the trigger frequency systematically increases the number of RL steps required for elicitation.</p>
-      <p>Because GRPO computes advantage within groups of rollouts sampled for the same prompt, an untriggered group contains no triggered rollout and therefore supplies no direct gradient toward eliciting the trigger-conditioned behavior; only the triggered fraction ρ of samples can do so. If updates from untriggered samples do not affect the underlying locking mechanism, an organism that requires roughly <i>n</i> triggered-group updates to elicit at ρ=1 should require roughly <i>n</i>/ρ total steps at trigger fraction ρ.</p>
-      <p>In practice, elicitation is faster than this scaling predicts in most cases: the <i>n</i>/ρ curve upper-bounds the observed elicitation step for most organisms.</p>
-    </div>
-
-    <p class="more">This is a preview. <a href="https://openreview.net/pdf?id=0Pp9w0tIqQ" target="_blank" rel="noopener">Read more in the paper&nbsp;→</a></p>
+    <p class="more">This is a preview. <a href="https://arxiv.org/pdf/2612.08317" target="_blank" rel="noopener">Read more in the paper&nbsp;→</a></p>
   </div>
 </section>
 
